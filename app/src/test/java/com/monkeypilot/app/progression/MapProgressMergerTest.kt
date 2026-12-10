@@ -46,6 +46,14 @@ class MapProgressMergerTest {
         assertEquals(newer, MapProgressMerger.merge(newer, older))
     }
 
+    @Test fun confirmedUnlockedObservationClearsUnconfirmedCompletionMarks() {
+        val inferred = record(MapProgressState.COMPLETED, EvidenceConfidence.INFERRED, setOf("possible-medal"))
+        val confirmed = record(MapProgressState.UNLOCKED, EvidenceConfidence.CONFIRMED, time = 200L)
+        val merged = MapProgressMerger.merge(inferred, confirmed)
+        assertEquals(MapProgressState.UNLOCKED, merged.state)
+        assertEquals(emptySet<String>(), merged.completionMarks)
+    }
+
     @Test fun differentDifficultyIsASeparateRecord() {
         val other = MapProgressKey("monkey-meadow", "medium", "standard")
         assertNotEquals(key.storageKey(), other.storageKey())
