@@ -1,0 +1,1 @@
+# Monkey Pilot ProGuard rules.
