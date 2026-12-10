@@ -52,7 +52,11 @@ object MapProgressMerger {
 
         val selected = incoming
         return selected.copy(
-            completionMarks = if (selected.state == MapProgressState.COMPLETED) {\n                existing.completionMarks + incoming.completionMarks\n            } else {\n                selected.completionMarks\n            },
+            completionMarks = if (selected.state == MapProgressState.COMPLETED) {
+                existing.completionMarks + incoming.completionMarks
+            } else {
+                selected.completionMarks
+            },
             observedAtEpochMillis = maxOf(existing.observedAtEpochMillis, incoming.observedAtEpochMillis)
         )
     }
