@@ -1,6 +1,7 @@
 package com.monkeypilot.app
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -10,6 +11,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.provider.Settings.Secure
+import android.text.TextUtils
+import com.monkeypilot.app.accessibility.MonkeyPilotAccessibilityService
 
 class MainActivity : Activity() {
     private lateinit var statusText: TextView
@@ -36,7 +40,7 @@ class MainActivity : Activity() {
             setTextColor(0xFFFFFFFF.toInt())
         })
         content.addView(TextView(this).apply {
-            text = "BTD6 Netflix · Android autonomous player"
+            text = "BTD6 Netflix · Android automation"
             textSize = 14f
             setTextColor(0xFFB8C2CC.toInt())
             setPadding(0, 6, 0, 24)
@@ -59,20 +63,19 @@ class MainActivity : Activity() {
                 ))
             }
         })
-        content.addView(actionButton("Open Accessibility settings") {
+        content.addView(actionButton("Enable Monkey Pilot accessibility service") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
 
         content.addView(section("Development status"))
         content.addView(bodyText(
-            "Foundation build only. Screen recognition, touch automation and autonomous " +
-                "gameplay are not implemented yet. This build performs no game actions."
+            "Android accessibility service foundation is present. No game taps are issued " +
+                "automatically in this build. Screen capture and gameplay recognition are next."
         ))
         content.addView(section("Safety"))
         content.addView(bodyText(
-            "Screen capture will require Android's consent flow. Touch automation will require " +
-                "the user to enable the accessibility service and explicitly start automation. " +
-                "Unknown states must stop the bot."
+            "Accessibility must be enabled by you in Android Settings. Automation remains " +
+                "disabled until capture, recognition, confidence checks and emergency stop are implemented."
         ))
         content.addView(actionButton("Refresh permission status") { updateStatus() })
 
@@ -106,11 +109,25 @@ class MainActivity : Activity() {
         ).apply { topMargin = 8 }
     }
 
+    private fun isAccessibilityEnabled(): Boolean {
+        val enabled = Secure.getString(contentResolver, Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        val expected = ComponentName(this, MonkeyPilotAccessibilityService::class.java)
+        val splitter = TextUtils.SimpleStringSplitter(':')
+        splitter.setString(enabled)
+        return splitter.any { ComponentName.unflattenFromString(it) == expected }
+    }
+
     private fun updateStatus() {
         if (!::statusText.isInitialized) return
         val overlay = if (Settings.canDrawOverlays(this)) "Granted" else "Not granted"
+        val accessibilityEnabled = isAccessibilityEnabled()
+        val serviceStatus = when {
+            !accessibilityEnabled -> "Not enabled"
+            MonkeyPilotAccessibilityService.isConnected() -> "Enabled and connected"
+            else -> "Enabled; waiting for connection"
+        }
         statusText.text = "Overlay permission: $overlay\n" +
-            "Accessibility service: Not implemented\n" +
+            "Accessibility service: $serviceStatus\n" +
             "Screen capture: Not requested\n" +
             "Autopilot: Disabled"
     }
