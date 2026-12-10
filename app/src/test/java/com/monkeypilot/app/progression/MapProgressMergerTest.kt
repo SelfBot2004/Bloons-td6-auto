@@ -1,6 +1,7 @@
 package com.monkeypilot.app.progression
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class MapProgressMergerTest {
@@ -33,8 +34,26 @@ class MapProgressMergerTest {
         assertEquals(300L, merged.observedAtEpochMillis)
     }
 
+    @Test fun confirmedProgressCannotBeDowngradedByLaterContradictoryScan() {
+        val unlocked = record(MapProgressState.UNLOCKED, EvidenceConfidence.CONFIRMED)
+        val locked = record(MapProgressState.LOCKED, EvidenceConfidence.CONFIRMED, time = 200L)
+        assertEquals(unlocked, MapProgressMerger.merge(unlocked, locked))
+    }
+
+    @Test fun olderObservationCannotReplaceNewerProgress() {
+        val newer = record(MapProgressState.COMPLETED, EvidenceConfidence.CONFIRMED, time = 500L)
+        val older = record(MapProgressState.UNLOCKED, EvidenceConfidence.CONFIRMED, time = 400L)
+        assertEquals(newer, MapProgressMerger.merge(newer, older))
+    }
+
     @Test fun differentDifficultyIsASeparateRecord() {
         val other = MapProgressKey("monkey-meadow", "medium", "standard")
-        assertEquals(false, key == other)
+        assertNotEquals(key.storageKey(), other.storageKey())
+    }
+
+    @Test fun storageKeyDoesNotCollideWhenFieldsContainSeparators() {
+        val first = MapProgressKey("map|easy", "hard", "standard")
+        val second = MapProgressKey("map", "easy|hard", "standard")
+        assertNotEquals(first.storageKey(), second.storageKey())
     }
 }
