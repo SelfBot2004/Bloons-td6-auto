@@ -49,6 +49,13 @@ class LevelUpFlowControllerTest {
         assertEquals(ProgressionAction.REQUEST_USER, result.action)
     }
 
+    @Test fun invalidConfidenceValuesNeverAuthoriseTaps() {
+        val flow = LevelUpFlowController()
+        flow.begin()
+        assertEquals(ProgressionAction.REQUEST_USER,
+            flow.observe(observation(ProgressionScreen.LEVEL_UP_SUMMARY, confidence = Float.NaN)).action)
+    }
+
     @Test fun resumesOnlyOnStableGameScreen() {
         val flow = LevelUpFlowController()
         flow.begin()
