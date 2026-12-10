@@ -15,7 +15,6 @@ data class ProgressionObservation(
     val screen: ProgressionScreen,
     val confidence: Float,
     val acknowledgementTargetIsUnambiguous: Boolean,
-    /** Monotonically increasing capture-frame sequence supplied by the capture pipeline. */
     val frameSequence: Long
 )
 
@@ -27,23 +26,28 @@ data class LevelUpDecision(
     val reason: String
 )
 
-/**
- * One-screen-at-a-time level-up handler.
- * Each acknowledgement is bound to one frame sequence. A new, strictly later frame
- * is required before another acknowledgement can be considered.
- */
 class LevelUpFlowController(
-    private val minimumConfidence: Float = 0.95f
+    private val minimumConfidence: Float = 0.95f,
+    private val maxUnchangedFramesAfterTap: Int = 3
 ) {
+    init {
+        require(minimumConfidence.isFinite() && minimumConfidence in 0f..1f)
+        require(maxUnchangedFramesAfterTap >= 1)
+    }
+
     var phase: LevelUpPhase = LevelUpPhase.IDLE
         private set
 
     private var lastObservedFrameSequence = -1L
     private var lastActionFrameSequence = -1L
+    private var awaitingTransitionFrom: ProgressionScreen? = null
+    private var unchangedFramesAfterTap = 0
 
     fun begin(): LevelUpDecision {
         lastObservedFrameSequence = -1L
         lastActionFrameSequence = -1L
+        awaitingTransitionFrom = null
+        unchangedFramesAfterTap = 0
         phase = LevelUpPhase.HANDLING
         return LevelUpDecision(phase, ProgressionAction.NONE, "Level-up handling started; observe a captured frame.")
     }
@@ -73,6 +77,18 @@ class LevelUpFlowController(
         }
 
         lastObservedFrameSequence = observation.frameSequence
+
+        if (phase == LevelUpPhase.VERIFY_NEXT_SCREEN && observation.screen == awaitingTransitionFrom) {
+            unchangedFramesAfterTap += 1
+            if (unchangedFramesAfterTap >= maxUnchangedFramesAfterTap) {
+                phase = LevelUpPhase.PAUSED_FOR_USER
+                return LevelUpDecision(phase, ProgressionAction.REQUEST_USER, "The screen did not advance after repeated fresh frames; automation paused.")
+            }
+            return LevelUpDecision(phase, ProgressionAction.NONE, "Waiting for the acknowledged screen to transition; no repeat tap issued.")
+        }
+
+        awaitingTransitionFrom = null
+        unchangedFramesAfterTap = 0
         phase = LevelUpPhase.HANDLING
 
         return when (observation.screen) {
@@ -84,8 +100,9 @@ class LevelUpFlowController(
                     LevelUpDecision(phase, ProgressionAction.REQUEST_USER, "Acknowledgement control is ambiguous.")
                 } else {
                     lastActionFrameSequence = observation.frameSequence
+                    awaitingTransitionFrom = observation.screen
                     phase = LevelUpPhase.VERIFY_NEXT_SCREEN
-                    LevelUpDecision(phase, ProgressionAction.TAP_ACKNOWLEDGEMENT, "One recognised acknowledgement; a newer frame is required before another tap.")
+                    LevelUpDecision(phase, ProgressionAction.TAP_ACKNOWLEDGEMENT, "One recognised acknowledgement; a newer frame and screen transition are required before another tap.")
                 }
             }
             ProgressionScreen.STABLE_GAME -> {
@@ -102,6 +119,8 @@ class LevelUpFlowController(
     fun reset() {
         lastObservedFrameSequence = -1L
         lastActionFrameSequence = -1L
+        awaitingTransitionFrom = null
+        unchangedFramesAfterTap = 0
         phase = LevelUpPhase.IDLE
     }
 }
