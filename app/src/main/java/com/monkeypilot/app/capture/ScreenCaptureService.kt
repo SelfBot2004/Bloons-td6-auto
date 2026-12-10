@@ -14,6 +14,7 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.util.DisplayMetrics
@@ -27,6 +28,8 @@ class ScreenCaptureService : Service() {
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
+    private var captureThread: HandlerThread? = null
+    private var captureHandler: Handler? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -63,7 +66,6 @@ class ScreenCaptureService : Service() {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val mediaProjection = manager.getMediaProjection(resultCode, resultData)
             projection = mediaProjection
-            active = true
             mediaProjection.registerCallback(projectionCallback, Handler(Looper.getMainLooper()))
 
             val metrics = DisplayMetrics()
@@ -75,12 +77,16 @@ class ScreenCaptureService : Service() {
 
             val reader = ImageReader.newInstance(width, height, android.graphics.PixelFormat.RGBA_8888, 2)
             imageReader = reader
+            val thread = HandlerThread("MonkeyPilotCapture").apply { start() }
+            captureThread = thread
+            val handler = Handler(thread.looper)
+            captureHandler = handler
             reader.setOnImageAvailableListener({ source ->
                 // Acquire and immediately release the newest frame until the recognition
                 // pipeline is implemented. Never retain buffers or upload screen contents.
                 val image = source.acquireLatestImage()
                 image?.close()
-            }, Handler(Looper.getMainLooper()))
+            }, handler)
 
             virtualDisplay = mediaProjection.createVirtualDisplay(
                 "MonkeyPilotCapture",
@@ -91,7 +97,8 @@ class ScreenCaptureService : Service() {
                 reader.surface,
                 null,
                 null
-            )
+            ) ?: throw IllegalStateException("Virtual display could not be created")
+            active = true
         } catch (_: SecurityException) {
             stopCapture()
         } catch (_: RuntimeException) {
@@ -112,6 +119,9 @@ class ScreenCaptureService : Service() {
         imageReader?.setOnImageAvailableListener(null, null)
         imageReader?.close()
         imageReader = null
+        captureThread?.quitSafely()
+        captureThread = null
+        captureHandler = null
         val oldProjection = projection
         projection = null
         oldProjection?.unregisterCallback(projectionCallback)
