@@ -106,10 +106,6 @@ class ScreenCaptureService : Service() {
     }
 
     private fun stopCapture() {
-        if (!active && projection == null && virtualDisplay == null && imageReader == null) {
-            stopSelf()
-            return
-        }
         active = false
         virtualDisplay?.release()
         virtualDisplay = null
