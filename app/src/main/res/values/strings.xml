@@ -1,0 +1,4 @@
+<resources>
+    <string name="accessibility_service_name">Monkey Pilot input service</string>
+    <string name="accessibility_service_description">Allows Monkey Pilot to perform user-authorised taps in the game after safety checks. It does not act until automation is explicitly started.</string>
+</resources>
