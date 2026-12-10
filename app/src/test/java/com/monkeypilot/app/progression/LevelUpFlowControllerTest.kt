@@ -21,6 +21,17 @@ class LevelUpFlowControllerTest {
             flow.observe(observation(ProgressionScreen.REWARD_ACKNOWLEDGEMENT, frame = 11)).action)
     }
 
+    @Test fun repeatedUnchangedFramesNeverCauseRepeatedTaps() {
+        val flow = LevelUpFlowController(maxUnchangedFramesAfterTap = 2)
+        flow.begin()
+        assertEquals(ProgressionAction.TAP_ACKNOWLEDGEMENT,
+            flow.observe(observation(ProgressionScreen.LEVEL_UP_SUMMARY, frame = 1)).action)
+        assertEquals(ProgressionAction.NONE,
+            flow.observe(observation(ProgressionScreen.LEVEL_UP_SUMMARY, frame = 2)).action)
+        assertEquals(ProgressionAction.REQUEST_USER,
+            flow.observe(observation(ProgressionScreen.LEVEL_UP_SUMMARY, frame = 3)).action)
+    }
+
     @Test fun rejectsOutOfOrderFrames() {
         val flow = LevelUpFlowController()
         flow.begin()
@@ -37,7 +48,7 @@ class LevelUpFlowControllerTest {
         assertEquals(ProgressionAction.REQUEST_USER, result.action)
     }
 
-    @Test fun pausedFlowCannotResumeWithoutResetOrExplicitRestart() {
+    @Test fun pausedFlowCannotResumeWithoutReset() {
         val flow = LevelUpFlowController()
         flow.begin()
         flow.observe(observation(ProgressionScreen.UNKNOWN, frame = 1))
