@@ -11,7 +11,9 @@ Early implementation stage. The native app shell now declares an opt-in Accessib
 - Floating user-controlled overlay with emergency stop (planned).
 - User-consented screen capture through Android MediaProjection (initial service implemented; device verification pending).
 - Bounded touch gesture bridge through an explicitly enabled AccessibilityService (no automatic taps yet).
-- Local game-state recognition and deterministic strategy decisions (planned).\n- Evidence-based local map/difficulty completion ledger.\n- Level-up handling that requires a fresh recognised screen after every acknowledgement.
+- Local game-state recognition and deterministic strategy decisions (planned).
+- Evidence-based local map/difficulty completion ledger.
+- Level-up handling that requires a fresh recognised screen after every acknowledgement.
 - Versioned tower, upgrade, hero, map, round and mode data.
 - Offline-capable strategy library with optional online research.
 - Repeatable tests and installable debug APKs through GitHub Actions.
