@@ -48,7 +48,18 @@ Status lifecycle: PLANNED → IN DEVELOPMENT → IMPLEMENTED → AUTOMATED TESTE
 - [ ] Validate strategies against the exact Netflix game version.
 - [ ] Add deterministic decisions and recovery logic.
 
-## Phase 6 — Coverage expansion
+## Phase 6 — Player progression and completion tracking
+- [ ] Discover existing map/difficulty progress from in-game selection screens.
+- [ ] Scan scrollable lists and tabs without treating unseen entries as incomplete.
+- [ ] Persist a local per-map/per-difficulty completion ledger with confidence and evidence.
+- [ ] Detect and confirm completion from reliable victory/results indicators.
+- [ ] Provide a readable progress summary and manual correction path.
+- [ ] Detect player level changes and pause ordinary automation.
+- [ ] Handle each recognised level-up/reward/unlock screen one tap at a time.
+- [ ] Verify every screen transition and resume only after returning to a stable game screen.
+- [ ] Halt on unknown prompts, purchases, account/consent screens or ambiguous controls.
+
+## Phase 7 — Coverage expansion
 - [ ] Beginner, Intermediate, Advanced and Expert maps.
 - [ ] Standard difficulties and alternate rules.
 - [ ] CHIMPS, Half Cash, Alternate Bloons Rounds and other modes.
@@ -56,14 +67,14 @@ Status lifecycle: PLANNED → IN DEVELOPMENT → IMPLEMENTED → AUTOMATED TESTE
 - [ ] Bosses, Odysseys and challenge adapters.
 - [ ] Research co-op separately; do not claim support until proven.
 
-## Phase 7 — Learning and optimisation
+## Phase 8 — Learning and optimisation
 - [ ] Record structured session outcomes.
 - [ ] Analyse leaks and losses where visually observable.
 - [ ] Compare strategy variants using repeatable tests.
 - [ ] Optimise frame rate, CPU, memory, battery and thermals.
 - [ ] Keep gameplay functional offline.
 
-## Phase 8 — Release readiness
+## Phase 9 — Release readiness
 - [ ] Automated unit and instrumentation tests pass.
 - [ ] Galaxy A15 device tests pass.
 - [ ] Permission revocation and interruption tests pass.
