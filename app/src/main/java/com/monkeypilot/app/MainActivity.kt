@@ -1,6 +1,8 @@
 package com.monkeypilot.app
 
 import android.app.Activity
+import android.media.projection.MediaProjectionManager
+import android.content.Context
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -17,6 +19,7 @@ import com.monkeypilot.app.accessibility.MonkeyPilotAccessibilityService
 
 class MainActivity : Activity() {
     private lateinit var statusText: TextView
+    private val captureRequestCode = 7104
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,11 +80,39 @@ class MainActivity : Activity() {
             "Accessibility must be enabled by you in Android Settings. Automation remains " +
                 "disabled until capture, recognition, confidence checks and emergency stop are implemented."
         ))
+        content.addView(actionButton("Start screen capture (Android consent)") { requestScreenCapture() })
+        content.addView(actionButton("Stop screen capture") { stopScreenCapture() })
         content.addView(actionButton("Refresh permission status") { updateStatus() })
 
         val scroll = ScrollView(this).apply { addView(content) }
         scroll.setBackgroundColor(0xFF101418.toInt())
         setContentView(scroll)
+        updateStatus()
+    }
+
+    private fun requestScreenCapture() {
+        val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
+    }
+
+    @Deprecated("Uses the platform MediaProjection consent result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == captureRequestCode && resultCode == RESULT_OK && data != null) {
+            val serviceIntent = Intent(this, com.monkeypilot.app.capture.ScreenCaptureService::class.java).apply {
+                action = com.monkeypilot.app.capture.ScreenCaptureService.ACTION_START
+                putExtra(com.monkeypilot.app.capture.ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+                putExtra(com.monkeypilot.app.capture.ScreenCaptureService.EXTRA_RESULT_DATA, data)
+            }
+            startForegroundService(serviceIntent)
+            updateStatus()
+        }
+    }
+
+    private fun stopScreenCapture() {
+        startService(Intent(this, com.monkeypilot.app.capture.ScreenCaptureService::class.java).apply {
+            action = com.monkeypilot.app.capture.ScreenCaptureService.ACTION_STOP
+        })
         updateStatus()
     }
 
