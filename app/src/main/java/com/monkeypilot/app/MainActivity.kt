@@ -1,34 +1,39 @@
 package com.monkeypilot.app
 
 import android.app.Activity
-import android.media.projection.MediaProjectionManager
-import android.content.Context
-import android.content.ComponentName
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
+import android.text.InputType
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.provider.Settings.Secure
-import android.text.TextUtils
-import com.monkeypilot.app.accessibility.MonkeyPilotAccessibilityService
+import com.monkeypilot.app.progression.EvidenceConfidence
+import com.monkeypilot.app.progression.MapProgressKey
+import com.monkeypilot.app.progression.MapProgressLedger
+import com.monkeypilot.app.progression.MapProgressRecord
+import com.monkeypilot.app.progression.MapProgressState
 
+/** Manual BTD6 companion. It does not inspect, overlay, control or automate the game. */
 class MainActivity : Activity() {
+    private lateinit var mapInput: EditText
+    private lateinit var difficultyInput: EditText
+    private lateinit var modeInput: EditText
     private lateinit var statusText: TextView
-    private val captureRequestCode = 7104
+    private lateinit var progressText: TextView
+    private lateinit var sessionButton: Button
+    private lateinit var completionButton: Button
+    private var sessionActive = false
+
+    private val ledger by lazy {
+        MapProgressLedger(getSharedPreferences("monkey_pilot_progress", MODE_PRIVATE))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         render()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (::statusText.isInitialized) updateStatus()
+        refreshProgress()
     }
 
     private fun render() {
@@ -42,78 +47,116 @@ class MainActivity : Activity() {
             textSize = 28f
             setTextColor(0xFFFFFFFF.toInt())
         })
-        content.addView(TextView(this).apply {
-            text = "BTD6 Netflix · Android automation"
-            textSize = 14f
-            setTextColor(0xFFB8C2CC.toInt())
-            setPadding(0, 6, 0, 24)
-        })
+        content.addView(bodyText("BTD6 Netflix · Manual companion"))
+        content.addView(section("How activation works"))
+        content.addView(bodyText(
+            "Open Monkey Pilot, enter the map and rules you are playing, then tap Start session. " +
+                "Play Bloons TD 6 normally yourself. Return here to record your result and tap End session. " +
+                "Nothing starts in the background."
+        ))
 
         statusText = TextView(this).apply {
-            textSize = 14f
+            textSize = 15f
             setTextColor(0xFFE5EAF0.toInt())
             setPadding(16, 16, 16, 16)
             setBackgroundColor(0xFF202830.toInt())
+            text = "Session: Not started"
         }
         content.addView(statusText)
 
-        content.addView(section("Setup"))
-        content.addView(actionButton("Grant overlay permission") {
-            if (!Settings.canDrawOverlays(this)) {
-                startActivity(Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                ))
-            }
-        })
-        content.addView(actionButton("Enable Monkey Pilot accessibility service") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        })
+        content.addView(section("Current game"))
+        mapInput = textField("Map name (for example, Monkey Meadow)")
+        difficultyInput = textField("Difficulty (for example, Easy)")
+        modeInput = textField("Mode (for example, Standard)")
+        content.addView(mapInput)
+        content.addView(difficultyInput)
+        content.addView(modeInput)
 
-        content.addView(section("Development status"))
+        sessionButton = actionButton("Start session") { toggleSession() }
+        content.addView(sessionButton)
+
+        content.addView(section("Record progress"))
         content.addView(bodyText(
-            "Accessibility input and user-consented screen capture foundations are present. " +
-                "Frames are currently discarded locally; game recognition and automation are not implemented."
+            "Progress is recorded only when you explicitly press the button. Monkey Pilot does not scan the game or infer unseen map results."
         ))
-        content.addView(section("Safety"))
+        completionButton = actionButton("Mark this map / mode completed") { recordCompletion() }
+        completionButton.isEnabled = false
+        content.addView(completionButton)
+
+        content.addView(section("Saved map progress"))
+        progressText = bodyText("No progress recorded yet.")
+        content.addView(progressText)
+        content.addView(actionButton("Refresh progress") { refreshProgress() })
+
+        content.addView(section("Privacy and compatibility"))
         content.addView(bodyText(
-            "Accessibility must be enabled by you in Android Settings. Automation remains " +
-                "disabled until capture, recognition, confidence checks and emergency stop are implemented."
+            "This build does not request Accessibility, screen-capture or overlay permissions. " +
+                "It does not read or send game data, press game buttons, or run autoplay. " +
+                "Your manually entered progress stays in this app's local storage."
         ))
-        content.addView(actionButton("Start screen capture (Android consent)") { requestScreenCapture() })
-        content.addView(actionButton("Stop screen capture") { stopScreenCapture() })
-        content.addView(actionButton("Refresh permission status") { updateStatus() })
 
         val scroll = ScrollView(this).apply { addView(content) }
         scroll.setBackgroundColor(0xFF101418.toInt())
         setContentView(scroll)
-        updateStatus()
     }
 
-    private fun requestScreenCapture() {
-        val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
-    }
-
-    @Deprecated("Uses the platform MediaProjection consent result")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == captureRequestCode && resultCode == RESULT_OK && data != null) {
-            val serviceIntent = Intent(this, com.monkeypilot.app.capture.ScreenCaptureService::class.java).apply {
-                action = com.monkeypilot.app.capture.ScreenCaptureService.ACTION_START
-                putExtra(com.monkeypilot.app.capture.ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
-                putExtra(com.monkeypilot.app.capture.ScreenCaptureService.EXTRA_RESULT_DATA, data)
+    private fun toggleSession() {
+        if (!sessionActive) {
+            if (mapInput.text.toString().isBlank() ||
+                difficultyInput.text.toString().isBlank() ||
+                modeInput.text.toString().isBlank()
+            ) {
+                statusText.text = "Session not started: enter a map, difficulty and mode first."
+                return
             }
-            startForegroundService(serviceIntent)
-            updateStatus()
+            sessionActive = true
+            sessionButton.text = "End session"
+            completionButton.isEnabled = true
+            val key = currentKey()
+            statusText.text = "Session active\n" + key.mapId + " · " + key.difficulty + " · " + key.mode +
+                "\nPlay the game normally, then return here to record the result."
+        } else {
+            sessionActive = false
+            sessionButton.text = "Start session"
+            completionButton.isEnabled = false
+            statusText.text = "Session ended. Your saved progress is retained."
         }
     }
 
-    private fun stopScreenCapture() {
-        startService(Intent(this, com.monkeypilot.app.capture.ScreenCaptureService::class.java).apply {
-            action = com.monkeypilot.app.capture.ScreenCaptureService.ACTION_STOP
-        })
-        updateStatus()
+    private fun recordCompletion() {
+        if (!sessionActive) return
+        val key = currentKey()
+        ledger.observe(
+            MapProgressRecord(
+                key = key,
+                state = MapProgressState.COMPLETED,
+                completionMarks = emptySet(),
+                confidence = EvidenceConfidence.CONFIRMED,
+                observedAtEpochMillis = System.currentTimeMillis(),
+                gameVersion = "user-entered",
+                evidenceType = "manual-user-confirmation"
+            )
+        )
+        statusText.text = "Completion saved locally for " + key.mapId + " · " + key.difficulty + " · " + key.mode + "."
+        refreshProgress()
+    }
+
+    private fun currentKey() = MapProgressKey(
+        mapId = mapInput.text.toString().trim(),
+        difficulty = difficultyInput.text.toString().trim(),
+        mode = modeInput.text.toString().trim()
+    )
+
+    private fun refreshProgress() {
+        if (!::progressText.isInitialized) return
+        val records = ledger.snapshot()
+        progressText.text = if (records.isEmpty()) {
+            "No progress recorded yet."
+        } else {
+            records.joinToString("\n") {
+                "✓ " + it.key.mapId + " · " + it.key.difficulty + " · " + it.key.mode
+            }
+        }
     }
 
     private fun section(label: String) = TextView(this).apply {
@@ -130,6 +173,19 @@ class MainActivity : Activity() {
         setPadding(0, 4, 0, 8)
     }
 
+    private fun textField(hintText: String) = EditText(this).apply {
+        hint = hintText
+        textSize = 15f
+        setSingleLine(true)
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        setTextColor(0xFFFFFFFF.toInt())
+        setHintTextColor(0xFF87939E.toInt())
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 6 }
+    }
+
     private fun actionButton(label: String, action: () -> Unit) = Button(this).apply {
         text = label
         isAllCaps = false
@@ -138,28 +194,5 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = 8 }
-    }
-
-    private fun isAccessibilityEnabled(): Boolean {
-        val enabled = Secure.getString(contentResolver, Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-        val expected = ComponentName(this, MonkeyPilotAccessibilityService::class.java)
-        val splitter = TextUtils.SimpleStringSplitter(':')
-        splitter.setString(enabled)
-        return splitter.any { ComponentName.unflattenFromString(it) == expected }
-    }
-
-    private fun updateStatus() {
-        if (!::statusText.isInitialized) return
-        val overlay = if (Settings.canDrawOverlays(this)) "Granted" else "Not granted"
-        val accessibilityEnabled = isAccessibilityEnabled()
-        val serviceStatus = when {
-            !accessibilityEnabled -> "Not enabled"
-            MonkeyPilotAccessibilityService.isConnected() -> "Enabled and connected"
-            else -> "Enabled; waiting for connection"
-        }
-        statusText.text = "Overlay permission: $overlay\n" +
-            "Accessibility service: $serviceStatus\n" +
-            "Screen capture: " + (if (com.monkeypilot.app.capture.ScreenCaptureService.isActive()) "Active (local only)" else "Inactive") + "\n" +
-            "Autopilot: Disabled"
     }
 }
