@@ -44,7 +44,7 @@ class LevelUpFlowController(
         if (phase == LevelUpPhase.IDLE || phase == LevelUpPhase.COMPLETE) {
             return LevelUpDecision(phase, ProgressionAction.NONE, "No level-up sequence is active.")
         }
-        if (observation.confidence < minimumConfidence ||
+        if (!observation.confidence.isFinite() || observation.confidence !in 0f..1f ||\n            observation.confidence < minimumConfidence ||
             observation.screen == ProgressionScreen.UNKNOWN ||
             observation.screen == ProgressionScreen.PURCHASE_OR_CONSENT
         ) {
