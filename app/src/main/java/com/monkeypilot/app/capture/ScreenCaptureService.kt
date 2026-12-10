@@ -63,6 +63,7 @@ class ScreenCaptureService : Service() {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val mediaProjection = manager.getMediaProjection(resultCode, resultData)
             projection = mediaProjection
+            active = true
             mediaProjection.registerCallback(projectionCallback, Handler(Looper.getMainLooper()))
 
             val metrics = DisplayMetrics()
@@ -91,7 +92,6 @@ class ScreenCaptureService : Service() {
                 null,
                 null
             )
-            active = true
         } catch (_: SecurityException) {
             stopCapture()
         } catch (_: RuntimeException) {
@@ -106,15 +106,20 @@ class ScreenCaptureService : Service() {
     }
 
     private fun stopCapture() {
+        if (!active && projection == null && virtualDisplay == null && imageReader == null) {
+            stopSelf()
+            return
+        }
         active = false
         virtualDisplay?.release()
         virtualDisplay = null
         imageReader?.setOnImageAvailableListener(null, null)
         imageReader?.close()
         imageReader = null
-        projection?.unregisterCallback(projectionCallback)
-        projection?.stop()
+        val oldProjection = projection
         projection = null
+        oldProjection?.unregisterCallback(projectionCallback)
+        oldProjection?.stop()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
