@@ -1,35 +1,39 @@
 # Monkey Pilot
 
-An Android-first project for an accessibility-based autonomous assistant for Bloons TD 6 Netflix Edition.
+An Android-first manual companion for Bloons TD 6 Netflix Edition.
 
-**Target device:** Samsung Galaxy A15 5G. **Platform:** native Android/Kotlin. **Constraints:** no root, no game-file modification, local gameplay processing and explicit Android permissions.
+**Target device:** Samsung Galaxy A15 5G. **Platform:** native Android/Kotlin.
 
-## Status
-Early implementation stage. The native app shell now declares an opt-in AccessibilityService gesture bridge and a user-consented MediaProjection foreground capture service. Captured frames are currently discarded locally; no visual game recognition or automatic gameplay is active. A local map-progress ledger and a conservative level-up screen state machine are implemented as logic foundations, but they are not yet connected to screen recognition or tested on the target phone.
+## Activation
 
-## Goals
-- Floating user-controlled overlay with emergency stop (planned).
-- User-consented screen capture through Android MediaProjection (initial service implemented; device verification pending).
-- Bounded touch gesture bridge through an explicitly enabled AccessibilityService (no automatic taps yet).
-- Local game-state recognition and deterministic strategy decisions (planned).
-- Evidence-based local map/difficulty completion ledger.
-- Level-up handling that requires a fresh recognised screen after every acknowledgement.
-- Versioned tower, upgrade, hero, map, round and mode data.
-- Offline-capable strategy library with optional online research.
-- Repeatable tests and installable debug APKs through GitHub Actions.
+1. Open Monkey Pilot.
+2. Enter the map, difficulty and mode you are about to play.
+3. Tap **Start session**. This activates an in-app companion session only; it does not launch or control BTD6.
+4. Play BTD6 normally.
+5. Return to Monkey Pilot and tap **Mark this map / mode completed** when you have confirmed the result in-game.
+6. Tap **End session**.
 
-## Constraints
-No root access, game-file modification, permission bypass, DRM/anti-cheat circumvention or external payment automation. Full mode coverage is a target, not a claim of existing compatibility. Gameplay should work offline after strategy data is downloaded.
+There is no background activation, auto-start, automatic tapping, screen reading or overlay.
 
-## Documentation
-- docs/ARCHITECTURE.md
-- docs/DEVELOPMENT_ROADMAP.md
-- docs/QA_PLAN.md
-- docs/GAME_DATA_AND_STRATEGY.md
-- docs/ANDROID_PERMISSIONS.md
+## Current implementation
+
+- Native Android app shell and explicit manual session start/end.
+- Local map/difficulty/mode completion ledger.
+- Manual completion confirmation with local persistence.
+- GitHub Actions debug APK build and unit tests.
+
+## Important compatibility and account notice
+
+Ninja Kiwi's official support documentation confirms that BTD6 has an anti-cheat system and that accounts can be flagged for certain third-party programs and mods. Ninja Kiwi's published terms also prohibit unauthorised bots, autoplay and data capture. For that reason this project does not automate gameplay, capture the game screen, inspect game memory/files, or dispatch game inputs. Do not assume an accessibility bot or screenshot reader is safe merely because it does not modify game files. Obtain written permission from Ninja Kiwi before considering any integration that automates or captures gameplay.
+
+## Privacy
+
+Map progress entered by the player is stored locally using Android app preferences. No screenshots, account credentials or gameplay telemetry are collected or uploaded.
 
 ## Build
-Open in Android Studio or use the repository's GitHub Actions workflow to build a debug APK. CI builds are triggered on repository updates; install and real-device capture verification are still pending.
+
+Use the repository's GitHub Actions workflow to build a debug APK. The latest verified CI run is linked from the Actions page.
 
 ## Disclaimer
+
 Monkey Pilot is independent and is not affiliated with, endorsed by, or sponsored by Netflix or Ninja Kiwi. Bloons TD 6 and related marks belong to their respective owners.
