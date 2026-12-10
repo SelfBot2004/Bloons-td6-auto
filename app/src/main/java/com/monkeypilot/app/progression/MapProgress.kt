@@ -15,7 +15,7 @@ data class MapProgressKey(
         require(mapId.isNotBlank() && difficulty.isNotBlank() && mode.isNotBlank())
     }
 
-    fun storageKey(): String = listOf(mapId, difficulty, mode).joinToString("|")
+    fun storageKey(): String = "${mapId.length}:$mapId${difficulty.length}:$difficulty${mode.length}:$mode"
 }
 
 data class MapProgressRecord(
@@ -38,13 +38,19 @@ object MapProgressMerger {
         require(existing.key == incoming.key)
 
         if (incoming.confidence == EvidenceConfidence.UNKNOWN) return existing
+        if (incoming.observedAtEpochMillis < existing.observedAtEpochMillis) return existing
         if (existing.confidence == EvidenceConfidence.CONFIRMED &&
             incoming.confidence != EvidenceConfidence.CONFIRMED
         ) return existing
 
-        val keepCompletion = existing.state == MapProgressState.COMPLETED &&
-            incoming.state != MapProgressState.COMPLETED
-        val selected = if (keepCompletion) existing else incoming
+        val existingRank = existing.state.ordinal
+        val incomingRank = incoming.state.ordinal
+        if (existing.confidence == EvidenceConfidence.CONFIRMED &&
+            incoming.confidence == EvidenceConfidence.CONFIRMED &&
+            incomingRank < existingRank
+        ) return existing
+
+        val selected = incoming
         return selected.copy(
             completionMarks = existing.completionMarks + incoming.completionMarks,
             observedAtEpochMillis = maxOf(existing.observedAtEpochMillis, incoming.observedAtEpochMillis)
@@ -106,8 +112,10 @@ class MapProgressLedger(private val preferences: android.content.SharedPreferenc
                     put(key.storageKey(), record)
                 }
             }
-        } catch (_: Exception) {
-            emptyMap()
+        } catch (error: Exception) {
+            // Preserve the original preference payload. Never replace unreadable progress
+            // with an empty ledger on the next write.
+            throw IllegalStateException("Map progress data could not be read; existing data was left untouched.", error)
         }
     }
 
