@@ -72,8 +72,8 @@ class MainActivity : Activity() {
 
         content.addView(section("Development status"))
         content.addView(bodyText(
-            "Android accessibility service foundation is present. No game taps are issued " +
-                "automatically in this build. Screen capture and gameplay recognition are next."
+            "Accessibility input and user-consented screen capture foundations are present. " +
+                "Frames are currently discarded locally; game recognition and automation are not implemented."
         ))
         content.addView(section("Safety"))
         content.addView(bodyText(
