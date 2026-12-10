@@ -159,7 +159,7 @@ class MainActivity : Activity() {
         }
         statusText.text = "Overlay permission: $overlay\n" +
             "Accessibility service: $serviceStatus\n" +
-            "Screen capture: Not requested\n" +
+            "Screen capture: " + (if (com.monkeypilot.app.capture.ScreenCaptureService.isActive()) "Active (local only)" else "Inactive") + "\n" +
             "Autopilot: Disabled"
     }
 }
