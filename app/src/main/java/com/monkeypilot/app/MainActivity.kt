@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private lateinit var sessionButton: Button
     private lateinit var completionButton: Button
     private var sessionActive = false
+    private var activeSessionKey: MapProgressKey? = null
 
     private val ledger by lazy {
         MapProgressLedger(getSharedPreferences("monkey_pilot_progress", MODE_PRIVATE))
@@ -109,14 +110,22 @@ class MainActivity : Activity() {
                 statusText.text = "Session not started: enter a map, difficulty and mode first."
                 return
             }
+            val key = currentKey()
+            activeSessionKey = key
             sessionActive = true
+            mapInput.isEnabled = false
+            difficultyInput.isEnabled = false
+            modeInput.isEnabled = false
             sessionButton.text = "End session"
             completionButton.isEnabled = true
-            val key = currentKey()
             statusText.text = "Session active\n" + key.mapId + " · " + key.difficulty + " · " + key.mode +
                 "\nPlay the game normally, then return here to record the result."
         } else {
             sessionActive = false
+            activeSessionKey = null
+            mapInput.isEnabled = true
+            difficultyInput.isEnabled = true
+            modeInput.isEnabled = true
             sessionButton.text = "Start session"
             completionButton.isEnabled = false
             statusText.text = "Session ended. Your saved progress is retained."
@@ -125,8 +134,9 @@ class MainActivity : Activity() {
 
     private fun recordCompletion() {
         if (!sessionActive) return
-        val key = currentKey()
-        ledger.observe(
+        val key = activeSessionKey ?: return
+        try {
+            ledger.observe(
             MapProgressRecord(
                 key = key,
                 state = MapProgressState.COMPLETED,
@@ -136,9 +146,12 @@ class MainActivity : Activity() {
                 gameVersion = "user-entered",
                 evidenceType = "manual-user-confirmation"
             )
-        )
-        statusText.text = "Completion saved locally for " + key.mapId + " · " + key.difficulty + " · " + key.mode + "."
-        refreshProgress()
+            )
+            statusText.text = "Completion saved locally for " + key.mapId + " · " + key.difficulty + " · " + key.mode + "."
+            refreshProgress()
+        } catch (error: IllegalStateException) {
+            statusText.text = "Could not save progress safely. Existing local data was left untouched. " + (error.message ?: "")
+        }
     }
 
     private fun currentKey() = MapProgressKey(
@@ -149,7 +162,10 @@ class MainActivity : Activity() {
 
     private fun refreshProgress() {
         if (!::progressText.isInitialized) return
-        val records = ledger.snapshot()
+        val records = try { ledger.snapshot() } catch (error: IllegalStateException) {
+            progressText.text = "Progress could not be read. Existing local data has not been overwritten."
+            return
+        }
         progressText.text = if (records.isEmpty()) {
             "No progress recorded yet."
         } else {
